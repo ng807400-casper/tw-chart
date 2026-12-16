@@ -425,7 +425,7 @@ const tIndex=t=>{if(t==null)return null;const s=typeof t==='string'?t:typeof t==
 chart.subscribeCrosshairMove(p=>{let i=p&&p.logical!=null?Math.round(p.logical):tIndex(p&&p.time);renderLegend(p&&p.point?i:null)});
 
 /* ---------- source loading ---------- */
-function setSrc(html){$('#src').innerHTML=html}
+function setSrc(html){$('#src').innerHTML=html+(typeof STORE_OK!=='undefined'&&!STORE_OK?'<span class="tag warn">這個瀏覽器環境不允許儲存，畫線重新整理後會消失（無痕模式或 Claude 預覽常見）</span>':'')}
 function useDemo(note){daily=demoData();key='DEMO';label='示範資料';render();if(typeof syncStar==='function')try{syncStar()}catch(e){}setSrc(`<span class="tag warn">示範資料：模擬走勢，非真實股價</span>${note?`<span>${esc(note)}</span>`:''}`)}
 const nameOf=id=>FUT[id]?`${id} ${FUT[id]}（近月連續）`:`${id} ${NAMES[id]||''}`.trim();
 async function loadCode(id,force){id=id.trim().toUpperCase();if(!id)return;$('#code').value=id;setSrc(`正在載入 ${esc(id)}…`);
@@ -472,8 +472,15 @@ const COL={channel:'#4dabf7',trend:'#4dabf7',ray:'#4dabf7',hline:'#ff922b',fib:'
 const SW=['#4dabf7','#ff4d5a','#21c47a','#fcc419','#e9ecef'];
 const FIB=[0,.236,.382,.5,.618,.786,1,1.618];
 const dKey=()=>`tw.draw.${key}.${pref.tf}`;
-function loadDrawings(){drawings=LS.get(dKey(),[]);hist=[];temp=null;select(null)}
-function saveDrawings(){LS.set(dKey(),drawings)}
+const PK=['a','b','o'];
+function toT(q){if(!q||!bars.length)return q;const n=bars.length;let i=Math.floor(q.l);i=Math.max(0,Math.min(n-1,i));return{t:bars[i].time,f:+(q.l-i).toFixed(3),p:q.p}}
+function fromT(q){if(!q||q.t==null)return q;let i=bars.findIndex(b=>b.time>=q.t);if(i<0)i=bars.length-1;if(i>0&&bars[i].time>q.t)i--;return{l:i+(q.f||0),p:q.p}}
+const ser=ds=>ds.map(d=>{const o={...d};for(const k of PK)if(o[k])o[k]=toT(o[k]);return o});
+const deser=ds=>(Array.isArray(ds)?ds:[]).map(d=>{const o={...d};for(const k of PK)if(o[k])o[k]=fromT(o[k]);return o});
+const STORE_OK=(()=>{try{localStorage.setItem('tw.t','1');const ok=localStorage.getItem('tw.t')==='1';localStorage.removeItem('tw.t');return ok}catch(e){return false}})();
+function loadDrawings(){const k=dKey();const raw=LS.get(k,null);drawings=deser(raw||[]);hist=[];temp=null;select(null);
+  if(!raw||!raw.length)DB.get('d:'+k).then(v=>{if(v&&v.length&&dKey()===k&&!drawings.length){drawings=deser(v)}})}
+function saveDrawings(){const v=ser(drawings);LS.set(dKey(),v);DB.set('d:'+dKey(),v)}
 function snap(){hist.push(JSON.stringify(drawings));if(hist.length>50)hist.shift()}
 function commit(fn){snap();fn();saveDrawings()}
 const HINT={channel:'先拖曳畫出基準線，再點一下決定通道寬度',trend:'按住拖曳畫線，或點兩下：起點、終點',ray:'按住拖曳，或點兩下：起點、方向',hline:'點一下放置水平線',fib:'從波段起點拖到終點',rect:'按住拖曳，或點兩個對角',erase:'點選要刪除的線條'};
