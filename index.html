@@ -85,6 +85,7 @@ aside h2{font:700 16px/1.2 "Space Grotesk","Noto Sans TC",sans-serif;margin:0 0 
 .wave .act{font:700 26px/1.1 "Space Grotesk","Noto Sans TC",sans-serif;margin:4px 0 2px}
 .wave .ph{font-weight:600}
 .wave p{margin:6px 0;font-size:14px}
+.wave .alt{font-size:13px;opacity:.8;border-top:1px solid #1f3a2b;padding-top:6px}
 .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;font-size:14px;margin-top:8px}
 .kv dt{opacity:.75}.kv dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
@@ -159,11 +160,15 @@ details li{margin:4px 0}
     <section class="wave" id="waveCard" aria-live="polite"><h2>波浪判讀</h2><div id="waveBody">計算中…</div></section>
     <section>
       <h2>波浪參數</h2>
-      <div class="row"><span>轉折門檻</span><input type="range" id="zz" min="3" max="20" step="0.5"><b id="zzv"></b></div>
+      <div class="row"><span>門檻模式</span><select id="zzMode"><option value="fixed">固定百分比</option><option value="atr">自動（依 ATR 波動）</option></select></div>
+      <div class="row"><span>轉折門檻</span><input type="range" id="zz" min="2" max="20" step="0.5"><b id="zzv"></b></div>
+      <div class="row" id="atrRow"><span>ATR 倍數</span><select id="atrK"><option value="2">2 倍（較細）</option><option value="2.5">2.5 倍</option><option value="3">3 倍（建議）</option><option value="3.5">3.5 倍（較粗）</option><option value="4">4 倍</option></select></div>
+      <div class="row"><span>轉折依據</span><select id="zzSrc"><option value="hl">最高／最低價</option><option value="close">收盤價（忽略影線）</option></select></div>
+      <div class="row"><span>第 4 波重疊容許</span><select id="tol"><option value="0">0%（嚴格規則）</option><option value="0.5">0.5%</option><option value="1">1%</option><option value="2">2%</option></select></div>
       <div class="row"><label><input type="checkbox" id="wv"> 波浪編號與轉折線</label></div>
       <div class="row"><label><input type="checkbox" id="wSig"> 歷史進出場訊號（買／賣箭頭）</label></div>
       <div class="row"><label><input type="checkbox" id="wLvl"> 目前進出場價位線（進場區、停損、目標）</label></div>
-      <p class="small">門檻越小，波段越細；越大只看主要波段。日線建議 5–8%、週線 10–15%。</p>
+      <p class="small">門檻越小波段越細，越大只看主要波段。日線建議 5–8%（高波動時 8–10%）、週線 10–15%；選「自動」會依近期波動幅度調整。收盤價模式和重疊容許是放寬規則的實務做法，不是艾略特原始規則。</p>
     </section>
     <section>
       <h2>技術指標</h2>
@@ -187,6 +192,7 @@ details li{margin:4px 0}
         <ul>
           <li>艾略特波浪本質上是主觀的，同一段走勢常有多種數法。這裡用「ZigZag 轉折 + 三條鐵律」自動挑出一種最近似的數法，不是唯一答案。</li>
           <li>轉折點要等價格反向走超過門檻才確認，所以訊號一定落後；最新一個轉折（標「?」）隨時可能改變。</li>
+          <li>推動波之外也會判讀 A-B-C 修正（B 波回測 A 波 0.236–1 倍）。兩種都說得通時，卡片會列出「另一種數法」。</li>
           <li>只檢查三條規則：第 2 波不跌破第 1 波起點、第 3 波不是最短、第 4 波不與第 1 波重疊。延伸波、楔形、三角修正等複雜型態不判讀。</li>
           <li>回檔區與目標價用費波納契比例估算，只是常見參考值。</li>
           <li>這是學習與研究用的原型，不構成投資建議，請搭配停損。</li>
@@ -214,7 +220,7 @@ const NAMES={...NAMES0,TX:'台指期',MTX:'小台指',TMF:'微台指'};
 $('#codes').innerHTML=Object.entries(NAMES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=v=>v==null||!isFinite(v)?'—':Number(v).toLocaleString('zh-TW',{maximumFractionDigits:v>=100?1:2});
-const pref=Object.assign({ma5:true,ma20:true,ma60:true,bb:false,wave:true,wSig:true,wLvl:true,kdj:{n:9,m1:6,m2:3},sub:'KD',zz:{D:6,W:12,M:18},tf:'D',code:'2330',mag:true},LS.get('tw.pref',{}));
+const pref=Object.assign({ma5:true,ma20:true,ma60:true,bb:false,wave:true,zzMode:'fixed',atrK:3,zzSrc:'hl',tol:0,wSig:true,wLvl:true,kdj:{n:9,m1:6,m2:3},sub:'KD',zz:{D:6,W:12,M:18},tf:'D',code:'2330',mag:true},LS.get('tw.pref',{}));
 const savePref=()=>LS.set('tw.pref',pref);
 let token=LS.get('tw.tok','');
 let daily=[],bars=[],srcInfo={kind:'demo',text:''},key='DEMO',label='示範資料';
@@ -314,21 +320,22 @@ function clean(a){const m=new Map();for(const b of a)if(b.time)m.set(b.time,b);r
 function agg(B,tf){if(tf==='D')return B;const out=[];let cur=null,k0=null;for(const b of B){let k;if(tf==='W'){const d=new Date(b.time+'T00:00:00Z');const off=(d.getUTCDay()+6)%7;k=new Date(d-off*864e5).toISOString().slice(0,10)}else k=b.time.slice(0,7);if(k!==k0){cur={...b};out.push(cur);k0=k}else{cur.high=Math.max(cur.high,b.high);cur.low=Math.min(cur.low,b.low);cur.close=b.close;cur.volume+=b.volume}}return out}
 
 /* ---------- wave engine ---------- */
-function zigzag(B,pct){const th=pct/100,P=[];if(B.length<3)return P;let dir=0,hi=0,lo=0;
+function zigzag(B,pct,src){const th=pct/100,P=[];if(B.length<3)return P;const cl=src==='close';const Hh=i=>cl?B[i].close:B[i].high,Ll=i=>cl?B[i].close:B[i].low;let dir=0,hi=0,lo=0;
   for(let i=1;i<B.length;i++){
-    if(dir>=0&&B[i].high>B[hi].high)hi=i;
-    if(dir<=0&&B[i].low<B[lo].low)lo=i;
-    if(dir===0){if(hi>lo&&B[hi].high>=B[lo].low*(1+th)){P.push({i:lo,p:B[lo].low,t:'L',c:hi});dir=1}else if(lo>hi&&B[lo].low<=B[hi].high*(1-th)){P.push({i:hi,p:B[hi].high,t:'H',c:lo});dir=-1}continue}
-    if(dir===1&&B[i].low<=B[hi].high*(1-th)){P.push({i:hi,p:B[hi].high,t:'H',c:i});dir=-1;lo=i}
-    else if(dir===-1&&B[i].high>=B[lo].low*(1+th)){P.push({i:lo,p:B[lo].low,t:'L',c:i});dir=1;hi=i}}
-  if(dir===1)P.push({i:hi,p:B[hi].high,t:'H',c:null});else if(dir===-1)P.push({i:lo,p:B[lo].low,t:'L',c:null});
+    if(dir>=0&&Hh(i)>Hh(hi))hi=i;
+    if(dir<=0&&Ll(i)<Ll(lo))lo=i;
+    if(dir===0){if(hi>lo&&Hh(hi)>=Ll(lo)*(1+th)){P.push({i:lo,p:Ll(lo),t:'L',c:hi});dir=1}else if(lo>hi&&Ll(lo)<=Hh(hi)*(1-th)){P.push({i:hi,p:Hh(hi),t:'H',c:lo});dir=-1}continue}
+    if(dir===1&&Ll(i)<=Hh(hi)*(1-th)){P.push({i:hi,p:Hh(hi),t:'H',c:i});dir=-1;lo=i}
+    else if(dir===-1&&Hh(i)>=Ll(lo)*(1+th)){P.push({i:lo,p:Ll(lo),t:'L',c:i});dir=1;hi=i}}
+  if(dir===1)P.push({i:hi,p:Hh(hi),t:'H',c:null});else if(dir===-1)P.push({i:lo,p:Ll(lo),t:'L',c:null});
   return P}
+function atrPct(B,n=14){if(B.length<n+2)return null;let a=null;const r=[];for(let i=1;i<B.length;i++){const tr=Math.max(B[i].high-B[i].low,Math.abs(B[i].high-B[i-1].close),Math.abs(B[i].low-B[i-1].close));a=a==null?tr:(a*(n-1)+tr)/n;if(i>=n)r.push(a/B[i].close)}const t=r.slice(-120).sort((x,y)=>x-y);return t[Math.floor(t.length/2)]*100}
 // partial rule check; m = number of waves present (last one may be in progress)
 function rulesOK(pr,bull,m,finished){const v=pr.map(x=>bull?x:-x);
   if(m>=1&&!(v[1]>v[0]))return false;
   if(m>=2&&!(v[2]>v[0]))return false;
   if(m>=3&&(finished||m>3)&&!(v[3]>v[1]))return false;
-  if(m>=4&&!(v[4]>v[1]))return false;
+  if(m>=4&&!(v[4]>v[1]-Math.abs(v[1])*(pref.tol||0)/100))return false;
   if(m>=4&&!(v[3]>v[1]))return false;
   if(m>=5&&finished){if(!(v[5]>v[3]))return false;const w1=v[1]-v[0],w3=v[3]-v[2],w5=v[5]-v[4];if(w3<w1&&w3<w5)return false}
   if(m>=4&&!finished){}
@@ -337,7 +344,17 @@ function findImpulses(P){const res=[];let limit=P.length;
   for(let s=P.length-6;s>=0;s--){if(s+5>limit)continue;const seg=P.slice(s,s+6);const bull=seg[0].t==='L';
     if(rulesOK(seg.map(x=>x.p),bull,5,true)){res.push({s,bull});limit=s}}
   return res.reverse()}
-function analyze(P,B){
+function analyze(P,B){const a=analyzeImp(P,B);const z=analyzeABC(P,B);if(!a)return z;if(a.bull==null)return z||a;if(z)a.alt=z;return a}
+function analyzeABC(P,B){const n=P.length,c=B[B.length-1].close;const R=(a,b)=>[Math.min(a,b),Math.max(a,b)];const inZ=z=>c>=z[0]&&c<=z[1];
+  // C wave in progress: [start, A, B, C?]
+  if(n>=4){const s=n-4,[q0,qA,qB]=P.slice(s).map(x=>x.p);const down=P[s].t==='H';const lenA=qA-q0,r=(qB-qA)/(q0-qA);
+    if(r>=.236&&r<1){const z=R(qB+lenA*.618,qB+lenA*1.0),ext=qB+lenA*1.618,hit=inZ(z),past=down?c<z[0]:c>z[1];
+      return{bull:!down,abc:true,s,lbl:['起','A','B','C'],phase:down?'A-B-C 修正：C 波下跌中':'A-B-C 反彈：C 波上漲中',act:hit||past?(down?'留意 C 波落底買點':'C 波接近完成，減碼'):(down?'偏空，等待 C 波完成':'反彈未完，勿追空'),kind:hit?(down?'buy':'exit'):'wait',msg:down?'B 波反彈沒有越過起點，判讀為 A-B-C 修正中的 C 波。C 波常與 A 波等長（0.618–1 倍），到達目標區且止跌後才考慮進場；跌破 1.618 倍代表修正級別更大。':'空頭格局中的 A-B-C 反彈，C 波到達目標區時是減碼或放空參考；站上 1.618 倍代表可能翻多。',kv:[['C 波目標區',z],['延伸目標 1.618 倍',ext],['失效價（修正起點）',q0],['目前價',c]],zone:z}}}
+  // B wave in progress: [start, A, B?]
+  if(n>=3){const s=n-3,[q0,qA,qB]=P.slice(s).map(x=>x.p);const down=P[s].t==='H';const z=R(qA+(q0-qA)*.382,qA+(q0-qA)*.618),hit=inZ(z);const r=(qB-qA)/(q0-qA);
+    if(r<1)return{bull:!down,abc:true,s,lbl:['起','A','B?'],phase:down?'A-B-C 修正：B 波反彈中':'A-B-C 反彈：B 波回檔中',act:hit?(down?'B 波遇壓，減碼／偏空':'B 波回測，留意買點'):'觀望',kind:hit?(down?'exit':'buy'):'wait',msg:down?'A 波下跌後的反彈。反彈到 A 波的 0.382–0.618 區遇壓轉折，常是 C 波下跌的起點；站回修正起點則判讀失效。':'A 波反彈後的回檔，回到 0.382–0.618 區止跌，可能還有 C 波上漲。',kv:[['B 波壓力／支撐區',z],['失效價（修正起點）',q0],['目前價',c]],zone:z}}
+  return null}
+function analyzeImp(P,B){
   const n=P.length,c=B[B.length-1].close;if(n<3)return null;
   const imps=findImpulses(P);const last=imps[imps.length-1];
   const R=(a,b)=>[Math.min(a,b),Math.max(a,b)];const inZ=z=>c>=z[0]&&c<=z[1];
@@ -353,7 +370,7 @@ function analyze(P,B){
     if(!rulesOK(pr,bull,m,false))continue;
     const [p0,p1,p2,p3,p4]=pr,w1=p1-p0,sg=bull?1:-1;
     if(m===2){const z=R(p1-.618*w1,p1-.382*w1),hit=inZ(z);return{bull,s,m,phase:'第 2 波回檔中',act:hit?(bull?'進場提醒':'放空/減碼提醒'):'等待回檔區',kind:hit?(bull?'buy':'exit'):'wait',msg:bull?'第 1 波上漲後的回檔。回到第 1 波的 0.382–0.618 區且止跌，是第 3 波前的潛在買點；跌破第 1 波起點則判讀失效。':'空頭第 1 波下跌後的反彈。反彈到 0.382–0.618 區是減碼點；站上第 1 波起點則判讀失效。',kv:[['回檔區',z],['停損（失效價）',p0],['第 3 波估計目標',p1-0.5*w1+1.618*w1],['目前價',c]],zone:z,stop:p0}}
-    if(m===3){const broke=(c-p1)*sg>0;return{bull,s,m,phase:broke?'第 3 波主升段（已確認）':'第 3 波起漲中',act:broke?(bull?'續抱 / 突破進場':'空頭主跌段，避開'):(bull?`突破 ${fmt(p1)} 進場`:'觀望'),kind:broke?(bull?'buy':'exit'):'wait',msg:bull?(broke?'價格已突破第 1 波高點，符合第 3 波特徵。第 3 波通常最長最強，可用第 2 波低點當停損。':'第 2 波低點已出現，等價格突破第 1 波高點再確認第 3 波。'):'空頭第 3 波通常跌幅最大，避免接刀。',kv:[['確認價（第 1 波端點）',p1],['停損（第 2 波端點）',p2],['第 3 波目標 1.618 倍',p2+1.618*w1],['目前價',c]],stop:p2}}
+    if(m===3){const broke=(c-p1)*sg>0;return{bull,s,m,phase:broke?(bull?'第 3 波主升段（已確認）':'第 3 波主跌段（已確認）'):(bull?'第 3 波起漲中':'第 3 波起跌中'),act:broke?(bull?'續抱 / 突破進場':'空頭主跌段，避開'):(bull?`突破 ${fmt(p1)} 進場`:'觀望'),kind:broke?(bull?'buy':'exit'):'wait',msg:bull?(broke?'價格已突破第 1 波高點，符合第 3 波特徵。第 3 波通常最長最強，可用第 2 波低點當停損。':'第 2 波低點已出現，等價格突破第 1 波高點再確認第 3 波。'):'空頭第 3 波通常跌幅最大，避免接刀。',kv:[['確認價（第 1 波端點）',p1],['停損（第 2 波端點）',p2],['第 3 波目標 1.618 倍',p2+1.618*w1],['目前價',c]],stop:p2}}
     if(m===4){const w3=p3-p2;let z=R(p3-.5*w3,p3-.236*w3);if(bull)z[0]=Math.max(z[0],p1);else z[1]=Math.min(z[1],p1);const hit=inZ(z);return{bull,s,m,phase:'第 4 波整理中',act:hit?(bull?'進場提醒':'反彈減碼提醒'):'等待回檔區',kind:hit?(bull?'buy':'exit'):'wait',msg:bull?'第 3 波後的整理，常回到第 3 波的 0.236–0.5。止跌後可布局第 5 波；跌破第 1 波高點（重疊）則判讀失效。':'空頭第 4 波反彈，進入區間是減碼點；站上第 1 波低點則判讀失效。',kv:[['回檔區',z],['失效價（第 1 波端點）',p1],['目前價',c]],zone:z,stop:p1}}
     if(m===5){const t=[p4+.618*w1,p4+w1,p4+.618*(p3-p0)];const z=R(Math.min(...t.map(x=>x*sg))*sg,Math.max(...t.map(x=>x*sg))*sg);const reached=(c-(bull?z[0]:z[1]))*sg>=0;return{bull,s,m,phase:'第 5 波進行中',act:reached?(bull?'出場提醒':'留意落底'):(bull?'續抱，設移動停利':'空頭末段，勿追空'),kind:reached?(bull?'exit':'watch'):'wait',msg:bull?'第 5 波是最後一段推升，常與第 1 波等長或為第 1–3 波的 0.618 倍。進入目標區後動能轉弱就該分批出場。':'空頭最後一段下跌，到達目標區後常出現 ABC 反彈。',kv:[['第 5 波目標區',z],['停利參考（第 4 波端點）',p4],['目前價',c]],zone:z,stop:p4}}}
   return{bull:null,phase:'目前沒有明確波浪結構',act:'觀望',kind:'wait',msg:'最近的轉折不符合推動波規則。可調整轉折門檻，或切換週線看大方向。',kv:[['目前價',c]]}}
@@ -391,14 +408,14 @@ function drawLevels(){for(const l of lvLines)candle.removePriceLine(l);lvLines=[
     else if(k.includes('目標'))add(v,'#fcc419','目標');
     else if(k.includes('確認'))add(v,'#74c0fc','突破確認');
     else add(v,'#8a96a3',k.replace(/（.*）/,''))}}
-function runWave(){const th=pref.zz[pref.tf];$('#zz').value=th;$('#zzv').textContent=th+'%';
+function runWave(){let th=pref.zz[pref.tf];if(pref.zzMode==='atr'){const a=atrPct(bars);if(a){th=Math.max(2,Math.min(30,Math.round(a*pref.atrK*2)/2))}}$('#zz').value=th;$('#zz').disabled=pref.zzMode==='atr';$('#zzv').textContent=th+'%';$('#atrRow').style.display=pref.zzMode==='atr'?'flex':'none';
   if(bars.length<30){$('#waveBody').textContent='資料太少，無法判讀。';candle.setMarkers([]);zzS.setData([]);WAVE=null;drawLevels();return}
-  PIV=zigzag(bars,th);WAVE=analyze(PIV,bars);const{marks,sigs}=waveMarks(PIV,bars);
-  if(WAVE&&WAVE.s!=null){P0=PIV.slice(WAVE.s);P0.forEach((p,j)=>marks.push({time:bars[p.i].time,position:p.t==='H'?'aboveBar':'belowBar',color:C.wave,shape:'circle',size:.4,text:(j===0?'起':String(j))+(p.c==null?'?':'')}));marks.sort((a,b)=>a.time<b.time?-1:a.time>b.time?1:0)}
+  PIV=zigzag(bars,th,pref.zzSrc);WAVE=analyze(PIV,bars);const{marks,sigs}=waveMarks(PIV,bars);
+  if(WAVE&&WAVE.s!=null){P0=PIV.slice(WAVE.s);P0.forEach((p,j)=>marks.push({time:bars[p.i].time,position:p.t==='H'?'aboveBar':'belowBar',color:WAVE.abc?C.abc:C.wave,shape:'circle',size:.4,text:(WAVE.lbl?WAVE.lbl[j]||'':(j===0?'起':String(j)))+(p.c==null?'?':'')}));marks.sort((a,b)=>a.time<b.time?-1:a.time>b.time?1:0)}
   candle.setMarkers(marks.filter(m=>m.sig?pref.wSig:pref.wave).map(({sig,...m})=>m));zzS.setData(pref.wave?PIV.map(p=>({time:bars[p.i].time,value:p.p})):[]);
   drawLevels();
   const w=WAVE;const val=v=>Array.isArray(v)?`${fmt(v[0])} – ${fmt(v[1])}`:fmt(v);
-  $('#waveBody').innerHTML=w?`<div class="ph">${esc(w.phase)}${w.bull==null?'':` · ${w.bull?'多頭結構':'空頭結構'}`}</div><div class="act">${esc(w.act)}</div><p>${esc(w.msg)}</p>${w.warn?`<p><b>${esc(w.warn)}</b></p>`:''}<dl class="kv">${w.kv.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${val(v)}</dd>`).join('')}</dl>`:'資料不足';
+  $('#waveBody').innerHTML=w?`<div class="ph">${esc(w.phase)}${w.bull==null?'':` · ${w.bull?'多頭結構':'空頭結構'}`}</div><div class="act">${esc(w.act)}</div><p>${esc(w.msg)}</p>${w.warn?`<p><b>${esc(w.warn)}</b></p>`:''}${w.alt?`<p class="alt">另一種數法：${esc(w.alt.phase)}（${esc(w.alt.act)}）</p>`:''}<dl class="kv">${w.kv.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${val(v)}</dd>`).join('')}</dl>`:'資料不足';
   $('#sigs').innerHTML=sigs.length?sigs.slice(0,12).map(s=>`<li><span class="d">${esc(bars[s.i].time)}</span><span class="${s.type==='buy'?'up':'dn'}">${esc(s.txt)}</span><span class="p">${fmt(bars[s.i].close)}</span></li>`).join(''):'<li><span></span><span class="small">目前門檻下沒有完整五波</span><span></span></li>';
   if(w&&(w.kind==='buy'||w.kind==='exit')){const sig=`${key}|${pref.tf}|${w.phase}|${w.act}|${bars[bars.length-1].time}`;const seen=LS.get('tw.seen','');if(seen!==sig){toast(w.act,`${label} ${pref.tf==='D'?'日線':pref.tf==='W'?'週線':'月線'}：${w.phase}`);LS.set('tw.seen',sig)}}}
 function toast(t,b){$('#toastT').textContent=t;$('#toastB').textContent=b;$('#toast').style.display='block'}
@@ -458,6 +475,7 @@ document.querySelectorAll('#tf button').forEach(b=>b.onclick=()=>{pref.tf=b.data
 ['ma5','ma20','ma60','bb'].forEach(k=>{const el=$('#'+k);el.checked=pref[k];el.onchange=()=>{pref[k]=el.checked;savePref();setOverlays()}});
 [['wv','wave'],['wSig','wSig'],['wLvl','wLvl']].forEach(([id,k])=>{const el=$('#'+id);el.checked=pref[k];el.onchange=()=>{pref[k]=el.checked;savePref();runWave()}});
 $('#zz').oninput=()=>{pref.zz[pref.tf]=+$('#zz').value;savePref();runWave()};
+[['zzMode',x=>x],['atrK',Number],['zzSrc',x=>x],['tol',Number]].forEach(([id,cv])=>{const el=$('#'+id);el.value=String(pref[id]);el.onchange=()=>{pref[id]=cv(el.value);savePref();runWave()}});
 const kIn=()=>{$('#kN').value=pref.kdj.n;$('#kM1').value=pref.kdj.m1;$('#kM2').value=pref.kdj.m2};kIn();
 const kApply=()=>{const v=(id,lo,hi,d)=>{const x=Math.round(+$(id).value);return isFinite(x)&&x>=lo&&x<=hi?x:d};pref.kdj={n:v('#kN',2,99,9),m1:v('#kM1',1,30,6),m2:v('#kM2',1,30,3)};savePref();IND.kd=kd(bars,pref.kdj.n,pref.kdj.m1,pref.kdj.m2);setSub()};
 ['#kN','#kM1','#kM2'].forEach(id=>$(id).onchange=kApply);$('#kRst').onclick=()=>{pref.kdj={n:9,m1:6,m2:3};kIn();kApply()};
